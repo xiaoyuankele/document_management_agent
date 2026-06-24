@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PaperQuest - 本地文献智能检索</title>
+<title>PaperQuest - 本地文献智能检索 MVP2</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -12,173 +12,124 @@
     color: #333;
     line-height: 1.6;
   }
-  .container {
-    max-width: 900px;
-    margin: 0 auto;
-    padding: 40px 20px;
-  }
-  header {
-    text-align: center;
-    margin-bottom: 40px;
-  }
-  header h1 {
-    font-size: 2.2rem;
-    color: #2c3e50;
-    margin-bottom: 8px;
-  }
-  header p {
-    color: #7f8c8d;
-    font-size: 1rem;
-  }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px 20px; }
+  header { text-align: center; margin-bottom: 36px; }
+  header h1 { font-size: 2.2rem; color: #2c3e50; margin-bottom: 6px; }
+  header p { color: #7f8c8d; font-size: 0.95rem; }
   .card {
     background: #fff;
     border-radius: 12px;
     padding: 24px;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.06);
   }
-  .card h2 {
-    font-size: 1.1rem;
-    color: #34495e;
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .card h2 { font-size: 1.1rem; color: #34495e; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card h3 { font-size: 1rem; color: #34495e; margin: 16px 0 8px; }
   textarea {
-    width: 100%;
-    min-height: 120px;
-    padding: 14px;
-    border: 1px solid #e1e4e8;
-    border-radius: 8px;
-    font-size: 1rem;
-    resize: vertical;
-    transition: border-color 0.2s;
+    width: 100%; min-height: 110px; padding: 14px;
+    border: 1px solid #e1e4e8; border-radius: 8px;
+    font-size: 1rem; resize: vertical; transition: border-color 0.2s;
   }
-  textarea:focus {
-    outline: none;
-    border-color: #3498db;
-  }
-  .btn-group {
-    display: flex;
-    gap: 12px;
-    margin-top: 16px;
-    flex-wrap: wrap;
-  }
+  textarea:focus { outline: none; border-color: #3498db; }
+  .btn-group { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
   button {
-    padding: 12px 24px;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    padding: 10px 20px; border: none; border-radius: 8px;
+    font-size: 0.95rem; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 6px;
   }
-  .btn-primary {
-    background: #3498db;
-    color: #fff;
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: #2980b9;
-  }
-  .btn-secondary {
-    background: #ecf0f1;
-    color: #2c3e50;
-  }
-  .btn-secondary:hover:not(:disabled) {
-    background: #d5dbdb;
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  .btn-primary { background: #3498db; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #2980b9; }
+  .btn-secondary { background: #ecf0f1; color: #2c3e50; }
+  .btn-secondary:hover:not(:disabled) { background: #d5dbdb; }
+  .btn-accent { background: #27ae60; color: #fff; }
+  .btn-accent:hover:not(:disabled) { background: #219150; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
   .status {
-    padding: 12px 16px;
-    border-radius: 8px;
-    margin-bottom: 16px;
-    font-size: 0.95rem;
-    display: none;
+    padding: 10px 14px; border-radius: 8px; margin-top: 12px;
+    font-size: 0.9rem; display: none;
   }
   .status.ok { background: #d4edda; color: #155724; display: block; }
   .status.err { background: #f8d7da; color: #721c24; display: block; }
   .status.info { background: #d1ecf1; color: #0c5460; display: block; }
   .spinner {
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    border: 2px solid rgba(255,255,255,0.3);
-    border-radius: 50%;
-    border-top-color: #fff;
-    animation: spin 1s ease-in-out infinite;
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
+    border-top-color: #fff; animation: spin 1s ease-in-out infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .results { margin-top: 20px; }
+  .stats-bar { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stat { font-size: 0.9rem; color: #7f8c8d; }
+  .stat b { color: #2c3e50; }
+  .results { margin-top: 16px; }
+  .group-header {
+    font-size: 1rem; color: #2c3e50; margin: 20px 0 10px;
+    padding-bottom: 6px; border-bottom: 2px solid #e1e4e8;
+  }
   .result-item {
-    background: #f8f9fa;
-    border-left: 4px solid #3498db;
-    padding: 16px;
-    border-radius: 0 8px 8px 0;
-    margin-bottom: 12px;
+    background: #f8f9fa; border-left: 4px solid #3498db;
+    padding: 14px; border-radius: 0 8px 8px 0; margin-bottom: 10px;
   }
   .result-item .cat {
-    display: inline-block;
-    background: #3498db;
-    color: #fff;
-    padding: 2px 10px;
-    border-radius: 12px;
-    font-size: 0.85rem;
-    margin-bottom: 8px;
+    display: inline-block; background: #3498db; color: #fff;
+    padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; margin-bottom: 6px;
   }
-  .result-item h4 { color: #2c3e50; margin-bottom: 6px; }
-  .result-item .meta { color: #7f8c8d; font-size: 0.9rem; }
-  .thoughts-box {
-    background: #f8f9fa;
-    border: 1px solid #e1e4e8;
-    border-radius: 8px;
-    padding: 16px;
-    white-space: pre-wrap;
-    font-family: "SF Mono", Monaco, monospace;
-    font-size: 0.9rem;
-    max-height: 300px;
-    overflow-y: auto;
-  }
-  .tag {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 16px;
-    font-size: 0.85rem;
-    margin: 4px 4px 0 0;
-  }
+  .result-item h4 { color: #2c3e50; font-size: 1rem; margin-bottom: 4px; }
+  .result-item .meta { color: #7f8c8d; font-size: 0.85rem; margin-bottom: 2px; }
+  .result-item .content-preview { color: #555; font-size: 0.85rem; margin-top: 6px; font-style: italic; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: 0.8rem; margin: 3px 3px 0 0; }
   .tag-blue { background: #d6eaf8; color: #21618c; }
   .tag-green { background: #d5f5e3; color: #1e8449; }
   .tag-orange { background: #fdebd0; color: #b9770e; }
+  .tag-gray { background: #e5e8e8; color: #566573; }
+  .progress-bar { width: 100%; height: 6px; background: #e1e4e8; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #3498db; width: 0%; transition: width 0.3s; border-radius: 3px; }
+  .intent-box { background: #f0f8ff; border: 1px solid #d6eaf8; border-radius: 6px; padding: 10px 14px; font-size: 0.9rem; color: #21618c; margin-bottom: 12px; }
+  .warning-box { background: #fff8e6; border: 1px solid #fdebd0; border-radius: 6px; padding: 12px 14px; font-size: 0.9rem; color: #7f6000; margin-bottom: 12px; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <h1>📚 PaperQuest</h1>
-    <p>本地文献智能检索与分类系统（MVP 联通测试版）</p>
+    <p>本地文献智能检索与分类系统 · MVP2（向量语义检索）</p>
   </header>
 
   <!-- 联通测试区 -->
   <div class="card">
     <h2>🔌 环境联通测试</h2>
     <div class="btn-group">
-      <button class="btn-secondary" id="btn-health" onclick="testHealth()">测试后端</button>
-      <button class="btn-secondary" id="btn-ollama" onclick="testOllama()">测试 Ollama</button>
-      <button class="btn-secondary" id="btn-embed" onclick="testEmbed()">测试嵌入</button>
+      <button class="btn-secondary" onclick="testHealth()">测试后端</button>
+      <button class="btn-secondary" onclick="testOllama()">测试 Ollama</button>
+      <button class="btn-secondary" onclick="testEmbed()">测试嵌入</button>
     </div>
     <div id="status-area" class="status"></div>
+  </div>
+
+  <!-- 文献索引区 -->
+  <div class="card">
+    <h2>📂 文献索引（MVP2 新增）</h2>
+    <p style="color:#7f8c8d; font-size:0.9rem; margin-bottom:10px;">
+      将 PDF 放入 <code>papers/</code> 目录后，点击"扫描文献库"建立向量索引。首次索引可能需要数分钟（每篇文献调用 LLM 提取元数据）。
+    </p>
+    <div class="stats-bar">
+      <span class="stat">已索引: <b id="stat-indexed">-</b></span>
+      <span class="stat">上次索引: <b id="stat-last">-</b></span>
+    </div>
+    <div class="btn-group">
+      <button class="btn-accent" id="btn-index" onclick="indexDocuments()">
+        <span id="index-spinner" class="spinner" style="display:none;"></span>
+        <span id="index-text">扫描文献库</span>
+      </button>
+      <button class="btn-secondary" onclick="listDocuments()">刷新列表</button>
+    </div>
+    <div id="index-status" class="status"></div>
   </div>
 
   <!-- 查询输入区 -->
   <div class="card">
     <h2>📝 文献描述查询</h2>
-    <p style="color:#7f8c8d; margin-bottom:12px; font-size:0.95rem;">
-      描述你想查找的文献内容（如：一个基于深度学习的桥梁健康监测工程实例，使用了CNN和LSTM模型）
+    <p style="color:#7f8c8d; margin-bottom:10px; font-size:0.9rem;">
+      描述你想查找的文献内容（如：基于深度学习的桥梁健康监测工程实例，使用了 CNN 和 LSTM）
     </p>
     <textarea id="query-input" placeholder="在此输入你的描述..."></textarea>
     <div class="btn-group">
@@ -192,54 +143,55 @@
   <!-- 结果展示区 -->
   <div class="card" id="result-card" style="display:none;">
     <h2>📊 检索结果</h2>
-    <div style="margin-bottom:12px;">
+    <div style="margin-bottom:10px;">
       <span class="tag tag-blue" id="res-query-id"></span>
       <span class="tag tag-green" id="res-elapsed"></span>
       <span class="tag tag-orange" id="res-status"></span>
+      <span class="tag tag-gray" id="res-count"></span>
     </div>
+    <div id="intent-box" class="intent-box" style="display:none;"></div>
+    <div id="warning-box" class="warning-box" style="display:none;"></div>
     <div class="results" id="results-list"></div>
-    <h3 style="margin-top:20px; font-size:1rem; color:#34495e;">🧠 推理过程</h3>
-    <div class="thoughts-box" id="thoughts-box"></div>
   </div>
 </div>
 
 <script>
 const API_BASE = "http://localhost:8080/api/v1";
 
-function showStatus(msg, type) {
-  const el = document.getElementById('status-area');
+function showStatus(elId, msg, type) {
+  const el = document.getElementById(elId);
   el.textContent = msg;
   el.className = 'status ' + type;
 }
 
 async function testHealth() {
-  showStatus('测试后端连通性...', 'info');
+  showStatus('status-area', '测试后端连通性...', 'info');
   try {
     const r = await fetch(API_BASE + '/health');
     const d = await r.json();
-    showStatus('✅ 后端正常: ' + JSON.stringify(d), 'ok');
+    showStatus('status-area', '✅ 后端正常: ' + JSON.stringify(d), 'ok');
   } catch (e) {
-    showStatus('❌ 后端无法连接: ' + e.message, 'err');
+    showStatus('status-area', '❌ 后端无法连接: ' + e.message, 'err');
   }
 }
 
 async function testOllama() {
-  showStatus('测试 Ollama 连通性，请稍候（约5-30秒）...', 'info');
+  showStatus('status-area', '测试 Ollama 连通性，请稍候（约5-30秒）...', 'info');
   try {
     const r = await fetch(API_BASE + '/ping-ollama', { method: 'POST' });
     const d = await r.json();
     if (d.ok) {
-      showStatus('✅ Ollama 正常 | 模型: ' + d.model + ' | 回复: ' + d.response, 'ok');
+      showStatus('status-area', '✅ Ollama 正常 | 模型: ' + d.model + ' | 回复: ' + d.response, 'ok');
     } else {
-      showStatus('❌ Ollama 错误: ' + d.error, 'err');
+      showStatus('status-area', '❌ Ollama 错误: ' + d.error, 'err');
     }
   } catch (e) {
-    showStatus('❌ 请求失败: ' + e.message, 'err');
+    showStatus('status-area', '❌ 请求失败: ' + e.message, 'err');
   }
 }
 
 async function testEmbed() {
-  showStatus('测试嵌入模型，请稍候...', 'info');
+  showStatus('status-area', '测试嵌入模型，请稍候...', 'info');
   try {
     const r = await fetch(API_BASE + '/embed', {
       method: 'POST',
@@ -248,21 +200,70 @@ async function testEmbed() {
     });
     const d = await r.json();
     if (d.ok) {
-      showStatus('✅ 嵌入正常 | 模型: ' + d.model + ' | 维度: ' + d.dimension + ' | 预览: [' + d.preview.map(v => v.toFixed(4)).join(', ') + ', ...]', 'ok');
+      showStatus('status-area', '✅ 嵌入正常 | 维度: ' + d.dimension + ' | 预览: [' + d.preview.map(v => v.toFixed(4)).join(', ') + ', ...]', 'ok');
     } else {
-      showStatus('❌ 嵌入错误: ' + d.error, 'err');
+      showStatus('status-area', '❌ 嵌入错误: ' + d.error, 'err');
     }
   } catch (e) {
-    showStatus('❌ 请求失败: ' + e.message, 'err');
+    showStatus('status-area', '❌ 请求失败: ' + e.message, 'err');
+  }
+}
+
+async function listDocuments() {
+  try {
+    const r = await fetch(API_BASE + '/documents');
+    const d = await r.json();
+    document.getElementById('stat-indexed').textContent = d.count || 0;
+    document.getElementById('stat-last').textContent = d.count > 0 ? '已加载' : '无数据';
+  } catch (e) {
+    document.getElementById('stat-indexed').textContent = '?';
+  }
+}
+
+async function indexDocuments() {
+  const btn = document.getElementById('btn-index');
+  const spinner = document.getElementById('index-spinner');
+  const text = document.getElementById('index-text');
+  const status = document.getElementById('index-status');
+
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+  text.textContent = '索引中...';
+  showStatus('index-status', '正在扫描文献库并建立向量索引，请耐心等待（每篇约10-30秒）...', 'info');
+
+  try {
+    const r = await fetch(API_BASE + '/index', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force: false })
+    });
+    const d = await r.json();
+
+    if (d.status === 'completed') {
+      const msg = `✅ 索引完成 | 共 ${d.total_files} 篇 | 成功 ${d.indexed} 篇 | 失败 ${d.failed} 篇 | 耗时 ${d.elapsed_sec.toFixed(1)}s`;
+      showStatus('index-status', msg, d.failed > 0 ? 'info' : 'ok');
+      if (d.errors && d.errors.length > 0) {
+        const errDiv = document.createElement('div');
+        errDiv.style = 'margin-top:8px;font-size:0.85rem;color:#721c24;';
+        errDiv.innerHTML = '<b>失败详情：</b><br>' + d.errors.map(e => '• ' + e).join('<br>');
+        document.getElementById('index-status').appendChild(errDiv);
+      }
+      listDocuments();
+    } else {
+      showStatus('index-status', '❌ 索引失败: ' + (d.error || '未知错误'), 'err');
+    }
+  } catch (e) {
+    showStatus('index-status', '❌ 请求失败: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    text.textContent = '扫描文献库';
   }
 }
 
 async function submitQuery() {
   const input = document.getElementById('query-input').value.trim();
-  if (!input) {
-    alert('请输入描述内容');
-    return;
-  }
+  if (!input) { alert('请输入描述内容'); return; }
 
   const btn = document.getElementById('btn-query');
   const spinner = document.getElementById('query-spinner');
@@ -273,6 +274,8 @@ async function submitQuery() {
   spinner.style.display = 'inline-block';
   text.textContent = '检索中...';
   resultCard.style.display = 'none';
+  document.getElementById('warning-box').style.display = 'none';
+  document.getElementById('intent-box').style.display = 'none';
 
   try {
     const r = await fetch(API_BASE + '/query', {
@@ -282,28 +285,63 @@ async function submitQuery() {
     });
     const d = await r.json();
 
+    if (d.status === 'no_index') {
+      document.getElementById('warning-box').textContent = '⚠️ 尚未建立文献索引。请先将 PDF 放入 papers/ 目录，然后点击"扫描文献库"。';
+      document.getElementById('warning-box').style.display = 'block';
+      resultCard.style.display = 'block';
+      return;
+    }
+
     if (d.status === 'completed') {
       document.getElementById('res-query-id').textContent = 'ID: ' + d.query_id;
       document.getElementById('res-elapsed').textContent = '耗时: ' + d.elapsed_sec.toFixed(1) + 's';
       document.getElementById('res-status').textContent = '状态: ' + d.status;
-      document.getElementById('thoughts-box').textContent = d.thoughts || '无推理过程';
+      document.getElementById('res-count').textContent = '已索引: ' + d.indexed_count + ' 篇';
+
+      if (d.intent) {
+        document.getElementById('intent-box').textContent = '🔍 解析意图: ' + d.intent;
+        document.getElementById('intent-box').style.display = 'block';
+      }
 
       const list = document.getElementById('results-list');
       list.innerHTML = '';
-      if (d.results && d.results.length) {
+
+      if (d.results && d.results.length > 0) {
+        // 按分类分组
+        const groups = {};
         d.results.forEach(item => {
-          const div = document.createElement('div');
-          div.className = 'result-item';
-          div.innerHTML = `
-            <span class="cat">${item.category}</span>
-            <h4>${item.title}</h4>
-            <div class="meta">匹配度: ${(item.score * 100).toFixed(0)}% | 来源: ${item.source || 'N/A'}</div>
-            <div class="meta">理由: ${item.reason}</div>
-          `;
-          list.appendChild(div);
+          const cat = item.category || '未分类';
+          if (!groups[cat]) groups[cat] = [];
+          groups[cat].push(item);
         });
+
+        for (const [cat, items] of Object.entries(groups)) {
+          const header = document.createElement('div');
+          header.className = 'group-header';
+          header.textContent = cat + '（' + items.length + ' 篇）';
+          list.appendChild(header);
+
+          items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'result-item';
+            let authors = item.authors && item.authors.length > 0 ? '作者: ' + item.authors.join(', ') : '';
+            let techs = item.techniques && item.techniques.length > 0 ? '技术: ' + item.techniques.join(', ') : '';
+            let doms = item.domains && item.domains.length > 0 ? '领域: ' + item.domains.join(', ') : '';
+            let meta = [authors, techs, doms].filter(Boolean).join(' | ');
+
+            div.innerHTML = `
+              <span class="cat">${item.category}</span>
+              <h4>${item.title || '未命名文献'}</h4>
+              <div class="meta">匹配度: ${item.score.toFixed(0)}% | 来源: ${item.source || 'N/A'}</div>
+              ${meta ? '<div class="meta">' + meta + '</div>' : ''}
+              <div class="meta">理由: ${item.reason || '语义相似'}</div>
+              ${item.content ? '<div class="content-preview">"' + item.content.substring(0, 120) + '..."</div>' : ''}
+            `;
+            list.appendChild(div);
+          });
+        }
       } else {
-        list.innerHTML = '<p style="color:#7f8c8d;">暂无结果</p>';
+        list.innerHTML = '<p style="color:#7f8c8d;">未找到匹配文献</p>';
       }
 
       resultCard.style.display = 'block';
@@ -318,6 +356,9 @@ async function submitQuery() {
     text.textContent = '深度检索';
   }
 }
+
+// 页面加载时刷新统计
+listDocuments();
 </script>
 </body>
 </html>

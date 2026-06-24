@@ -39,9 +39,12 @@ PaperQuest 是一个**面向本地文献库的深度学习型检索系统**。�
 ├── frontend/
 │   └── index.html        # 前端界面
 ├── papers/               # 文献库目录（放置 PDF 文件）
+├── scripts/
+│   └── extract_pdf.py    # Python PDF 解析桥接脚本
 ├── docs/
 │   ├── architecture.md   # 架构设计文档
-│   └── setup.md          # 环境搭建指南
+│   ├── setup.md          # 环境搭建指南
+│   └── pdf-debug.md      # 知网 PDF 诊断修复指南
 ├── tools/                # 开发工具（Go 便携版等）
 └── paper-quest-server.exe # 编译后的后端可执行文件
 ```
@@ -61,7 +64,24 @@ Ollama 是本地运行 AI 模型的基础设施。**由于安装包较大（~1.3
    ollama --version
    ```
 
-### 第二步：拉取基础模型（必需）
+### 第二步：安装 Python 依赖（必需 - 中文 PDF 解析）
+
+知网下载的学术 PDF 使用 CID 字体和双栏排版，Go 原生解析器无法提取文本。需要安装 Python 桥接：
+
+```bash
+# 1. 确认 Python 已安装（3.8+）
+python --version
+
+# 2. 安装 pdfplumber（对中文 PDF 支持较好）
+pip install pdfplumber
+
+# 3. 验证（可选：也安装 PyMuPDF 作为备选）
+pip install pymupdf
+```
+
+**为什么必需？** 详见 `docs/pdf-debug.md`。
+
+### 第三步：拉取基础模型（必需）
 
 ```bash
 # 嵌入模型（~300MB，用于文本向量化）
@@ -81,7 +101,7 @@ ollama pull qwen2.5:14b
 > ```
 > 然后在配置中修改模型名称。
 
-### 第三步：启动后端服务
+### 第四步：启动后端服务
 
 ```bash
 # 直接运行已编译的可执行文件
@@ -98,7 +118,7 @@ go build -o ../paper-quest-server.exe ./cmd/server
 [PaperQuest] Ollama endpoint: http://localhost:11434
 ```
 
-### 第四步：打开前端
+### 第五步：打开前端
 
 直接用浏览器打开 `frontend/index.html` 文件，或访问 http://localhost:8080
 
