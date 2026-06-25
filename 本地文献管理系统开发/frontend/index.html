@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PaperQuest - 本地文献智能检索 MVP2</title>
+<title>PaperQuest - 本地文献智能检索 MVP4</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -43,6 +44,8 @@
   .btn-secondary:hover:not(:disabled) { background: #d5dbdb; }
   .btn-accent { background: #27ae60; color: #fff; }
   .btn-accent:hover:not(:disabled) { background: #219150; }
+  .btn-mvp3 { background: #9b59b6; color: #fff; }
+  .btn-mvp3:hover:not(:disabled) { background: #8e44ad; }
   button:disabled { opacity: 0.6; cursor: not-allowed; }
   .status {
     padding: 10px 14px; border-radius: 8px; margin-top: 12px;
@@ -81,35 +84,59 @@
   .tag-green { background: #d5f5e3; color: #1e8449; }
   .tag-orange { background: #fdebd0; color: #b9770e; }
   .tag-gray { background: #e5e8e8; color: #566573; }
-  .progress-bar { width: 100%; height: 6px; background: #e1e4e8; border-radius: 3px; margin-top: 8px; overflow: hidden; }
-  .progress-fill { height: 100%; background: #3498db; width: 0%; transition: width 0.3s; border-radius: 3px; }
+  .tag-purple { background: #e8daef; color: #6c3483; }
+  .progress-bar { width: 100%; height: 8px; background: #e1e4e8; border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #3498db, #9b59b6); width: 0%; transition: width 0.5s ease; border-radius: 4px; }
   .intent-box { background: #f0f8ff; border: 1px solid #d6eaf8; border-radius: 6px; padding: 10px 14px; font-size: 0.9rem; color: #21618c; margin-bottom: 12px; }
   .warning-box { background: #fff8e6; border: 1px solid #fdebd0; border-radius: 6px; padding: 12px 14px; font-size: 0.9rem; color: #7f6000; margin-bottom: 12px; }
+  .stage-list { margin: 12px 0; }
+  .stage-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 0.9rem; }
+  .stage-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .stage-waiting { background: #e5e8e8; color: #566573; }
+  .stage-running { background: #3498db; color: #fff; animation: pulse 1.5s infinite; }
+  .stage-completed { background: #27ae60; color: #fff; }
+  .stage-failed { background: #e74c3c; color: #fff; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .stage-detail { color: #7f8c8d; font-size: 0.8rem; margin-left: auto; }
+  .confidence-bar { display: inline-block; width: 60px; height: 6px; background: #e1e4e8; border-radius: 3px; overflow: hidden; margin-left: 6px; vertical-align: middle; }
+  .confidence-fill { height: 100%; border-radius: 3px; }
+  /* MVP4: 知识图谱弹窗 */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal-content { background: #fff; border-radius: 12px; width: 90%; max-width: 960px; height: 80vh; padding: 20px; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,0.15); display: flex; flex-direction: column; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal-header h3 { font-size: 1.1rem; color: #2c3e50; }
+  .modal-close { background: none; border: none; font-size: 1.5rem; color: #7f8c8d; cursor: pointer; padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .modal-close:hover { background: #f5f7fa; }
+  #graph-container { flex: 1; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; position: relative; }
+  .graph-legend { display: flex; gap: 16px; font-size: 0.8rem; color: #7f8c8d; margin-top: 8px; }
+  .graph-legend-item { display: flex; align-items: center; gap: 4px; }
+  .graph-legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .btn-graph { background: #9b59b6; color: #fff; padding: 4px 12px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; }
+  .btn-graph:hover { background: #8e44ad; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <h1>📚 PaperQuest</h1>
-    <p>本地文献智能检索与分类系统 · MVP2（向量语义检索）</p>
+    <p>本地文献智能检索与分类系统 · MVP4（知识图谱）</p>
   </header>
 
-  <!-- 联通测试区 -->
   <div class="card">
     <h2>🔌 环境联通测试</h2>
     <div class="btn-group">
       <button class="btn-secondary" onclick="testHealth()">测试后端</button>
-      <button class="btn-secondary" onclick="testOllama()">测试 Ollama</button>
+      <button class="btn-secondary" onclick="testLLM()">测试 AI 推理</button>
       <button class="btn-secondary" onclick="testEmbed()">测试嵌入</button>
     </div>
     <div id="status-area" class="status"></div>
   </div>
 
-  <!-- 文献索引区 -->
   <div class="card">
-    <h2>📂 文献索引（MVP2 新增）</h2>
+    <h2>📂 文献索引</h2>
     <p style="color:#7f8c8d; font-size:0.9rem; margin-bottom:10px;">
-      将 PDF 放入 <code>papers/</code> 目录后，点击"扫描文献库"建立向量索引。首次索引可能需要数分钟（每篇文献调用 LLM 提取元数据）。
+      将 PDF 放入 <code>papers/</code> 目录后，点击"扫描文献库"建立向量索引。
     </p>
     <div class="stats-bar">
       <span class="stat">已索引: <b id="stat-indexed">-</b></span>
@@ -125,7 +152,6 @@
     <div id="index-status" class="status"></div>
   </div>
 
-  <!-- 查询输入区 -->
   <div class="card">
     <h2>📝 文献描述查询</h2>
     <p style="color:#7f8c8d; margin-bottom:10px; font-size:0.9rem;">
@@ -133,21 +159,33 @@
     </p>
     <textarea id="query-input" placeholder="在此输入你的描述..."></textarea>
     <div class="btn-group">
-      <button class="btn-primary" id="btn-query" onclick="submitQuery()">
+      <button class="btn-mvp3" id="btn-query-mvp3" onclick="submitQueryMVP3()">
+        <span id="query3-spinner" class="spinner" style="display:none;"></span>
+        <span id="query3-text">深度检索（MVP3 多 Agent）</span>
+      </button>
+      <button class="btn-primary" id="btn-query" onclick="submitQuerySimple()">
         <span id="query-spinner" class="spinner" style="display:none;"></span>
-        <span id="query-text">深度检索</span>
+        <span id="query-text">快速检索（MVP2）</span>
       </button>
     </div>
   </div>
 
-  <!-- 结果展示区 -->
+  <div class="card" id="progress-card" style="display:none;">
+    <h2>🧠 多 Agent 协作推理中</h2>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="stage-list" id="stage-list"></div>
+    <div id="progress-status" style="color:#7f8c8d; font-size:0.85rem; margin-top:8px;"></div>
+  </div>
+
   <div class="card" id="result-card" style="display:none;">
     <h2>📊 检索结果</h2>
     <div style="margin-bottom:10px;">
       <span class="tag tag-blue" id="res-query-id"></span>
       <span class="tag tag-green" id="res-elapsed"></span>
       <span class="tag tag-orange" id="res-status"></span>
-      <span class="tag tag-gray" id="res-count"></span>
+      <span class="tag tag-purple" id="res-count"></span>
     </div>
     <div id="intent-box" class="intent-box" style="display:none;"></div>
     <div id="warning-box" class="warning-box" style="display:none;"></div>
@@ -155,8 +193,27 @@
   </div>
 </div>
 
+<!-- MVP4: 知识图谱弹窗 -->
+<div class="modal-overlay" id="graph-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>🕸️ 知识图谱</h3>
+      <button class="modal-close" onclick="closeGraphModal()">&times;</button>
+    </div>
+    <div id="graph-container"></div>
+    <div class="graph-legend">
+      <div class="graph-legend-item"><div class="graph-legend-dot" style="background:#3498db"></div> 中心文献</div>
+      <div class="graph-legend-item"><div class="graph-legend-dot" style="background:#e74c3c"></div> 引用文献</div>
+      <div class="graph-legend-item"><div class="graph-legend-dot" style="background:#27ae60"></div> 被引用文献</div>
+      <div class="graph-legend-item"><div class="graph-legend-dot" style="background:#f39c12"></div> 实体</div>
+      <div class="graph-legend-item"><div class="graph-legend-dot" style="background:#9b59b6"></div> 共享实体文献</div>
+    </div>
+  </div>
+</div>
+
 <script>
 const API_BASE = "http://localhost:8080/api/v1";
+let pollInterval = null;
 
 function showStatus(elId, msg, type) {
   const el = document.getElementById(elId);
@@ -175,15 +232,15 @@ async function testHealth() {
   }
 }
 
-async function testOllama() {
-  showStatus('status-area', '测试 Ollama 连通性，请稍候（约5-30秒）...', 'info');
+async function testLLM() {
+  showStatus('status-area', '测试 AI 推理服务，请稍候（约5-30秒）...', 'info');
   try {
-    const r = await fetch(API_BASE + '/ping-ollama', { method: 'POST' });
+    const r = await fetch(API_BASE + '/ping-llm', { method: 'POST' });
     const d = await r.json();
     if (d.ok) {
-      showStatus('status-area', '✅ Ollama 正常 | 模型: ' + d.model + ' | 回复: ' + d.response, 'ok');
+      showStatus('status-area', '✅ AI 推理正常 | 模型: ' + d.model + ' | 回复: ' + d.response, 'ok');
     } else {
-      showStatus('status-area', '❌ Ollama 错误: ' + d.error, 'err');
+      showStatus('status-area', '❌ AI 推理错误: ' + d.error, 'err');
     }
   } catch (e) {
     showStatus('status-area', '❌ 请求失败: ' + e.message, 'err');
@@ -229,7 +286,7 @@ async function indexDocuments() {
   btn.disabled = true;
   spinner.style.display = 'inline-block';
   text.textContent = '索引中...';
-  showStatus('index-status', '正在扫描文献库并建立向量索引，请耐心等待（每篇约10-30秒）...', 'info');
+  showStatus('index-status', '正在扫描文献库并建立向量索引，请耐心等待...', 'info');
 
   try {
     const r = await fetch(API_BASE + '/index', {
@@ -261,7 +318,199 @@ async function indexDocuments() {
   }
 }
 
-async function submitQuery() {
+function renderStages(stages) {
+  const container = document.getElementById('stage-list');
+  const stageNames = {
+    '意图解析': '🔍',
+    '多路召回': '📚',
+    '分类标注': '🏷️',
+    '交叉验证': '✅'
+  };
+
+  container.innerHTML = stages.map(s => {
+    const icon = stageNames[s.name] || '⚙️';
+    const cls = s.status === 'waiting' ? 'stage-waiting' :
+                s.status === 'running' ? 'stage-running' :
+                s.status === 'completed' ? 'stage-completed' :
+                s.status === 'failed' ? 'stage-failed' : 'stage-waiting';
+    const symbol = s.status === 'completed' ? '✓' :
+                   s.status === 'failed' ? '✗' : icon;
+
+    return `<div class="stage-item">
+      <div class="stage-icon ${cls}">${symbol}</div>
+      <span>${s.name}</span>
+      <span class="stage-detail">${s.detail || s.status}</span>
+    </div>`;
+  }).join('');
+}
+
+async function pollTask(taskID) {
+  try {
+    const r = await fetch(API_BASE + '/tasks/' + taskID);
+    const d = await r.json();
+
+    const progress = d.progress || 0;
+    document.getElementById('progress-fill').style.width = progress + '%';
+    document.getElementById('progress-status').textContent =
+      `任务 ${taskID} | 状态: ${d.status} | 进度: ${progress}%`;
+
+    if (d.stages && d.stages.length > 0) {
+      renderStages(d.stages);
+    }
+
+    if (d.status === 'completed') {
+      clearInterval(pollInterval);
+      document.getElementById('progress-card').style.display = 'none';
+      showResultsMVP3(d.results);
+      document.getElementById('btn-query-mvp3').disabled = false;
+      document.getElementById('query3-spinner').style.display = 'none';
+      document.getElementById('query3-text').textContent = '深度检索（MVP3 多 Agent）';
+    } else if (d.status === 'failed') {
+      clearInterval(pollInterval);
+      document.getElementById('progress-card').style.display = 'none';
+      alert('查询失败: ' + (d.error || '未知错误'));
+      document.getElementById('btn-query-mvp3').disabled = false;
+      document.getElementById('query3-spinner').style.display = 'none';
+      document.getElementById('query3-text').textContent = '深度检索（MVP3 多 Agent）';
+    }
+  } catch (e) {
+    console.error('poll failed:', e);
+  }
+}
+
+async function submitQueryMVP3() {
+  const input = document.getElementById('query-input').value.trim();
+  if (!input) { alert('请输入描述内容'); return; }
+
+  const btn = document.getElementById('btn-query-mvp3');
+  const spinner = document.getElementById('query3-spinner');
+  const text = document.getElementById('query3-text');
+  const resultCard = document.getElementById('result-card');
+  const progressCard = document.getElementById('progress-card');
+
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+  text.textContent = '提交中...';
+  resultCard.style.display = 'none';
+  progressCard.style.display = 'block';
+  document.getElementById('stage-list').innerHTML = '';
+  document.getElementById('progress-fill').style.width = '0%';
+  document.getElementById('warning-box').style.display = 'none';
+  document.getElementById('intent-box').style.display = 'none';
+
+  try {
+    const r = await fetch(API_BASE + '/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: input })
+    });
+    const d = await r.json();
+
+    if (d.status === 'no_index') {
+      document.getElementById('warning-box').textContent = '⚠️ ' + d.message;
+      document.getElementById('warning-box').style.display = 'block';
+      progressCard.style.display = 'none';
+      btn.disabled = false;
+      spinner.style.display = 'none';
+      text.textContent = '深度检索（MVP3 多 Agent）';
+      return;
+    }
+
+    if (d.task_id) {
+      text.textContent = '处理中...';
+      pollInterval = setInterval(() => pollTask(d.task_id), 2000);
+      pollTask(d.task_id);
+    } else {
+      alert('提交失败: ' + (d.error || '未知错误'));
+      progressCard.style.display = 'none';
+      btn.disabled = false;
+      spinner.style.display = 'none';
+      text.textContent = '深度检索（MVP3 多 Agent）';
+    }
+  } catch (e) {
+    alert('请求失败: ' + e.message);
+    progressCard.style.display = 'none';
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    text.textContent = '深度检索（MVP3 多 Agent）';
+  }
+}
+
+function showResultsMVP3(data) {
+  const resultCard = document.getElementById('result-card');
+  resultCard.style.display = 'block';
+
+  document.getElementById('res-query-id').textContent = 'ID: ' + (data.query_id || 'N/A');
+  document.getElementById('res-elapsed').textContent = '耗时: ' + (data.elapsed_sec ? data.elapsed_sec.toFixed(1) : '0') + 's';
+  document.getElementById('res-status').textContent = '状态: ' + (data.status || 'completed');
+  document.getElementById('res-count').textContent = '结果: ' + (data.results ? data.results.length : 0) + ' 篇';
+
+  if (data.intent) {
+    const i = data.intent;
+    const parts = [];
+    if (i.themes && i.themes.length) parts.push('主题: ' + i.themes.join('、'));
+    if (i.techniques && i.techniques.length) parts.push('技术: ' + i.techniques.join('、'));
+    if (i.target_categories && i.target_categories.length) parts.push('目标: ' + i.target_categories.join('、'));
+    if (i.keywords && i.keywords.length) parts.push('关键词: ' + i.keywords.slice(0, 5).join('、'));
+    document.getElementById('intent-box').textContent = '🔍 解析意图: ' + (parts.join(' | ') || i.raw_description || '');
+    document.getElementById('intent-box').style.display = 'block';
+  }
+
+  const list = document.getElementById('results-list');
+  list.innerHTML = '';
+
+  if (data.results && data.results.length > 0) {
+    const groups = {};
+    data.results.forEach(item => {
+      const cat = item.category || '未分类';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(item);
+    });
+
+    for (const [cat, items] of Object.entries(groups)) {
+      const header = document.createElement('div');
+      header.className = 'group-header';
+      header.textContent = cat + '（' + items.length + ' 篇）';
+      list.appendChild(header);
+
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'result-item';
+
+        let authors = item.authors && item.authors.length > 0 ? '作者: ' + item.authors.join(', ') : '';
+        let techs = item.techniques && item.techniques.length > 0 ? '技术: ' + item.techniques.join(', ') : '';
+        let doms = item.domains && item.domains.length > 0 ? '领域: ' + item.domains.join(', ') : '';
+        let meta = [authors, techs, doms].filter(Boolean).join(' | ');
+
+        let confidence = item.confidence || 0;
+        let score = item.score || 0;
+        let confidenceColor = confidence >= 0.8 ? '#27ae60' : confidence >= 0.6 ? '#f39c12' : '#e74c3c';
+        let confidenceBar = confidence > 0 ? `<span class="confidence-bar"><span class="confidence-fill" style="width:${(confidence * 100).toFixed(0)}%; background:${confidenceColor}"></span></span>` : '';
+
+        let keyPoints = item.key_points && item.key_points.length > 0
+          ? '<div style="margin-top:6px; font-size:0.8rem; color:#27ae60;">✓ ' + item.key_points.join(' • ') + '</div>'
+          : '';
+
+        div.innerHTML = `
+          <span class="cat">${item.category || '未分类'}</span>
+          <h4>${item.title || '未命名文献'}</h4>
+          <div class="meta">匹配度: ${score.toFixed(0)}% ${confidenceBar} 置信度: ${(confidence * 100).toFixed(0)}%</div>
+          <div class="meta">来源: ${item.source || 'N/A'}</div>
+          ${meta ? '<div class="meta">' + meta + '</div>' : ''}
+          <div class="meta">理由: ${item.reason || '语义相似'}</div>
+          ${item.content ? '<div class="content-preview">"' + item.content.substring(0, 120) + '..."</div>' : ''}
+          ${keyPoints}
+          <button class="btn-graph" onclick="showGraphModal('${item.document_id || ''}')" style="margin-top:8px;">查看知识图谱</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+  } else {
+    list.innerHTML = '<p style="color:#7f8c8d;">未找到匹配文献</p>';
+  }
+}
+
+async function submitQuerySimple() {
   const input = document.getElementById('query-input').value.trim();
   if (!input) { alert('请输入描述内容'); return; }
 
@@ -269,16 +518,18 @@ async function submitQuery() {
   const spinner = document.getElementById('query-spinner');
   const text = document.getElementById('query-text');
   const resultCard = document.getElementById('result-card');
+  const progressCard = document.getElementById('progress-card');
 
   btn.disabled = true;
   spinner.style.display = 'inline-block';
   text.textContent = '检索中...';
   resultCard.style.display = 'none';
+  progressCard.style.display = 'none';
   document.getElementById('warning-box').style.display = 'none';
   document.getElementById('intent-box').style.display = 'none';
 
   try {
-    const r = await fetch(API_BASE + '/query', {
+    const r = await fetch(API_BASE + '/query-simple', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ description: input })
@@ -307,7 +558,6 @@ async function submitQuery() {
       list.innerHTML = '';
 
       if (d.results && d.results.length > 0) {
-        // 按分类分组
         const groups = {};
         d.results.forEach(item => {
           const cat = item.category || '未分类';
@@ -328,14 +578,14 @@ async function submitQuery() {
             let techs = item.techniques && item.techniques.length > 0 ? '技术: ' + item.techniques.join(', ') : '';
             let doms = item.domains && item.domains.length > 0 ? '领域: ' + item.domains.join(', ') : '';
             let meta = [authors, techs, doms].filter(Boolean).join(' | ');
-
             div.innerHTML = `
               <span class="cat">${item.category}</span>
               <h4>${item.title || '未命名文献'}</h4>
-              <div class="meta">匹配度: ${item.score.toFixed(0)}% | 来源: ${item.source || 'N/A'}</div>
+              <div class="meta">匹配度: ${(item.score || 0).toFixed(0)}% | 来源: ${item.source || 'N/A'}</div>
               ${meta ? '<div class="meta">' + meta + '</div>' : ''}
               <div class="meta">理由: ${item.reason || '语义相似'}</div>
               ${item.content ? '<div class="content-preview">"' + item.content.substring(0, 120) + '..."</div>' : ''}
+              <button class="btn-graph" onclick="showGraphModal('${item.document_id || ''}')" style="margin-top:8px;">查看知识图谱</button>
             `;
             list.appendChild(div);
           });
@@ -353,11 +603,182 @@ async function submitQuery() {
   } finally {
     btn.disabled = false;
     spinner.style.display = 'none';
-    text.textContent = '深度检索';
+    text.textContent = '快速检索（MVP2）';
   }
 }
 
-// 页面加载时刷新统计
+// ===== MVP4: 知识图谱可视化 =====
+
+function showGraphModal(docID) {
+  if (!docID) {
+    alert('文献 ID 缺失，无法展示知识图谱');
+    return;
+  }
+  document.getElementById('graph-modal').classList.add('active');
+  loadGraph(docID);
+}
+
+function closeGraphModal() {
+  document.getElementById('graph-modal').classList.remove('active');
+  document.getElementById('graph-container').innerHTML = '';
+}
+
+async function loadGraph(docID) {
+  const container = document.getElementById('graph-container');
+  container.innerHTML = '<div style="padding:40px;text-align:center;color:#7f8c8d;">加载知识图谱中...</div>';
+
+  try {
+    const r = await fetch(API_BASE + '/graph/' + encodeURIComponent(docID));
+    if (!r.ok) {
+      container.innerHTML = '<div style="padding:40px;text-align:center;color:#e74c3c;">加载失败: ' + r.statusText + '</div>';
+      return;
+    }
+    const data = await r.json();
+    if (!data.nodes || data.nodes.length === 0) {
+      container.innerHTML = '<div style="padding:40px;text-align:center;color:#7f8c8d;">暂无图谱数据（请先重新扫描文献库以构建图谱）</div>';
+      return;
+    }
+    drawGraph(data);
+  } catch (e) {
+    container.innerHTML = '<div style="padding:40px;text-align:center;color:#e74c3c;">加载失败: ' + e.message + '</div>';
+  }
+}
+
+function drawGraph(data) {
+  const container = document.getElementById('graph-container');
+  container.innerHTML = '';
+  const width = container.clientWidth;
+  const height = container.clientHeight || 500;
+
+  const svg = d3.select('#graph-container')
+    .append('svg')
+    .attr('width', width)
+    .attr('height', height)
+    .attr('viewBox', [0, 0, width, height]);
+
+  const zoom = d3.zoom()
+    .scaleExtent([0.1, 4])
+    .on('zoom', (event) => {
+      g.attr('transform', event.transform);
+    });
+  svg.call(zoom);
+
+  const g = svg.append('g');
+
+  const colorMap = {
+    'document': '#3498db',
+    'cited': '#e74c3c',
+    'citing': '#27ae60',
+    'shared_entity': '#9b59b6',
+    'entity': '#f39c12'
+  };
+
+  const sizeMap = {
+    'document': 20,
+    'cited': 12,
+    'citing': 12,
+    'shared_entity': 10,
+    'entity': 8
+  };
+
+  const simulation = d3.forceSimulation(data.nodes)
+    .force('link', d3.forceLink(data.edges).id(d => d.id).distance(120))
+    .force('charge', d3.forceManyBody().strength(-300))
+    .force('center', d3.forceCenter(width / 2, height / 2))
+    .force('collision', d3.forceCollide().radius(d => (sizeMap[d.subType] || sizeMap[d.type] || 10) + 5));
+
+  const link = g.append('g')
+    .attr('stroke', '#999')
+    .attr('stroke-opacity', 0.6)
+    .selectAll('line')
+    .data(data.edges)
+    .join('line')
+    .attr('stroke-width', d => d.weight ? Math.max(1, d.weight * 3) : 1)
+    .attr('stroke-dasharray', d => d.type === 'has_entity' ? '4,4' : '0');
+
+  const node = g.append('g')
+    .selectAll('g')
+    .data(data.nodes)
+    .join('g')
+    .call(d3.drag()
+      .on('start', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        d.fx = d.x; d.fy = d.y;
+      })
+      .on('drag', (event, d) => {
+        d.fx = event.x; d.fy = event.y;
+      })
+      .on('end', (event, d) => {
+        if (!event.active) simulation.alphaTarget(0);
+        d.fx = null; d.fy = null;
+      }));
+
+  node.each(function(d) {
+    const el = d3.select(this);
+    const size = sizeMap[d.subType] || sizeMap[d.type] || 10;
+    const color = d.color || colorMap[d.subType] || colorMap[d.type] || '#3498db';
+    if (d.type === 'entity') {
+      el.append('rect')
+        .attr('width', size * 1.5)
+        .attr('height', size * 1.5)
+        .attr('x', -size * 0.75)
+        .attr('y', -size * 0.75)
+        .attr('fill', color)
+        .attr('rx', 3);
+    } else {
+      el.append('circle')
+        .attr('r', size)
+        .attr('fill', color);
+    }
+  });
+
+  node.append('text')
+    .attr('dx', 12)
+    .attr('dy', 4)
+    .text(d => d.label ? d.label.substring(0, 20) : d.id)
+    .attr('font-size', '10px')
+    .attr('fill', '#333')
+    .attr('pointer-events', 'none');
+
+  const tooltip = d3.select('body').append('div')
+    .attr('class', 'graph-tooltip')
+    .style('position', 'absolute')
+    .style('visibility', 'hidden')
+    .style('background', 'rgba(0,0,0,0.8)')
+    .style('color', '#fff')
+    .style('padding', '6px 10px')
+    .style('border-radius', '4px')
+    .style('font-size', '12px')
+    .style('pointer-events', 'none')
+    .style('z-index', '1001');
+
+  node.on('mouseover', (event, d) => {
+    tooltip.style('visibility', 'visible')
+      .text(d.label || d.id)
+      .style('left', (event.pageX + 10) + 'px')
+      .style('top', (event.pageY + 10) + 'px');
+  }).on('mouseout', () => {
+    tooltip.style('visibility', 'hidden');
+  });
+
+  simulation.on('tick', () => {
+    link
+      .attr('x1', d => d.source.x)
+      .attr('y1', d => d.source.y)
+      .attr('x2', d => d.target.x)
+      .attr('y2', d => d.target.y);
+
+    node.attr('transform', d => `translate(${d.x},${d.y})`);
+  });
+}
+
+window.onclick = function(event) {
+  const modal = document.getElementById('graph-modal');
+  if (event.target === modal) {
+    closeGraphModal();
+  }
+};
+
 listDocuments();
 </script>
 </body>

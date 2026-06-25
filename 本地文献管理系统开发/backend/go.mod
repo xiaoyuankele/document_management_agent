@@ -6,7 +6,6 @@ require (
 	github.com/gin-gonic/gin v1.10.0
 	github.com/jackc/pgx/v5 v5.7.1
 	github.com/pgvector/pgvector-go v0.2.2
-	rsc.io/pdf v0.1.1
 )
 
 require (

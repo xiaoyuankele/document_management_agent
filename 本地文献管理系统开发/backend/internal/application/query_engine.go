@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -38,6 +39,7 @@ type QueryResult struct {
 	Title      string
 	Source     string
 	Score      float64
+	Confidence float64 // 置信度 0-1
 	Reason     string
 	Abstract   string
 	Authors    []string
@@ -151,6 +153,7 @@ func parseQueryResultJSON(jsonStr string, doc *domain.Document, best *domain.Sea
 		Title:      doc.Title,
 		Source:     doc.FilePath,
 		Score:      float64(best.Score) * 100, // 向量距离转为百分比
+		Confidence: 0.5,                       // 默认置信度
 		Reason:     "向量语义匹配",
 		Abstract:   doc.Abstract,
 		Authors:    doc.Authors,
@@ -159,57 +162,32 @@ func parseQueryResultJSON(jsonStr string, doc *domain.Document, best *domain.Sea
 		Content:    best.Content,
 	}
 
+	// 清理 Markdown 代码块标记
 	jsonStr = strings.TrimSpace(jsonStr)
 	jsonStr = strings.TrimPrefix(jsonStr, "```json")
 	jsonStr = strings.TrimPrefix(jsonStr, "```")
 	jsonStr = strings.TrimSuffix(jsonStr, "```")
 	jsonStr = strings.TrimSpace(jsonStr)
 
-	// 提取 category
-	if idx := strings.Index(jsonStr, `"category"`); idx != -1 {
-		start := strings.Index(jsonStr[idx:], `"`) + idx + 1
-		if start > idx {
-			sub := jsonStr[start:]
-			end := strings.Index(sub, `"`)
-			if end > 0 {
-				qr.Category = strings.TrimSpace(sub[:end])
-			}
-		}
+	// 使用标准 JSON 解析
+	var data struct {
+		Category string  `json:"category"`
+		Score    float64 `json:"score"`
+		Reason   string  `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(jsonStr), &data); err != nil {
+		log.Printf("[QueryEngine] classify JSON parse error: %v, raw: %s", err, jsonStr[:min(200, len(jsonStr))])
+		return qr
 	}
 
-	// 提取 score
-	if idx := strings.Index(jsonStr, `"score"`); idx != -1 {
-		start := strings.Index(jsonStr[idx:], `:`) + idx + 1
-		if start > idx {
-			sub := jsonStr[start:]
-			// 找到数字
-			for i, ch := range sub {
-				if ch >= '0' && ch <= '9' {
-					end := i
-					for end < len(sub) && ((sub[end] >= '0' && sub[end] <= '9') || sub[end] == '.') {
-						end++
-					}
-					var s float64
-					fmt.Sscanf(sub[i:end], "%f", &s)
-					if s > 0 && s <= 100 {
-						qr.Score = s
-					}
-					break
-				}
-			}
-		}
+	if data.Category != "" {
+		qr.Category = data.Category
 	}
-
-	// 提取 reason
-	if idx := strings.Index(jsonStr, `"reason"`); idx != -1 {
-		start := strings.Index(jsonStr[idx:], `"`) + idx + 1
-		if start > idx {
-			sub := jsonStr[start:]
-			end := strings.Index(sub, `"`)
-			if end > 0 {
-				qr.Reason = strings.TrimSpace(sub[:end])
-			}
-		}
+	if data.Score > 0 && data.Score <= 100 {
+		qr.Score = data.Score
+	}
+	if data.Reason != "" {
+		qr.Reason = data.Reason
 	}
 
 	return qr

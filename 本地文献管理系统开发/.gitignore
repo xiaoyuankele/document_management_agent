@@ -1,0 +1,54 @@
+# PaperQuest - Git 忽略规则
+
+# ===== 配置文件（包含 API Key，绝不可提交） =====
+config.env
+.env
+*.env.local
+
+# ===== 编译产物 =====
+*.exe
+*.dll
+*.so
+*.dylib
+paper-quest-server
+
+# ===== Go 编译缓存 =====
+/backend/tmp/
+/backend/vendor/
+
+# ===== 日志文件 =====
+*.log
+/logs/
+
+# ===== 临时文件 =====
+*.tmp
+*.swp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+
+# ===== IDE =====
+.vscode/
+.idea/
+*.iml
+
+# ===== 前端 =====
+node_modules/
+/dist/
+
+# ===== 数据文件（大文件） =====
+/papers/*.pdf
+/papers/*.caj
+/backup/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+
+

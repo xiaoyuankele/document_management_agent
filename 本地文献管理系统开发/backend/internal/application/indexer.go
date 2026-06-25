@@ -2,8 +2,10 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,11 +15,12 @@ import (
 
 // IndexingPipeline 文献索引管道
 type IndexingPipeline struct {
-	parser      parser.PDFParser
-	docRepo     domain.DocumentRepository
-	vectorStore domain.VectorStore
-	embedder    domain.Embedder
-	llm         domain.LLM
+	parser       parser.PDFParser
+	docRepo      domain.DocumentRepository
+	vectorStore  domain.VectorStore
+	embedder     domain.Embedder
+	llm          domain.LLM
+	graphService *GraphService // MVP4: 知识图谱服务
 }
 
 func NewIndexingPipeline(
@@ -26,13 +29,15 @@ func NewIndexingPipeline(
 	vectorStore domain.VectorStore,
 	embedder domain.Embedder,
 	llm domain.LLM,
+	graphService *GraphService,
 ) *IndexingPipeline {
 	return &IndexingPipeline{
-		parser:      parser,
-		docRepo:     docRepo,
-		vectorStore: vectorStore,
-		embedder:    embedder,
-		llm:         llm,
+		parser:       parser,
+		docRepo:      docRepo,
+		vectorStore:  vectorStore,
+		embedder:     embedder,
+		llm:          llm,
+		graphService: graphService,
 	}
 }
 
@@ -47,7 +52,23 @@ func (p *IndexingPipeline) IndexFile(ctx context.Context, filePath string) (*dom
 		return nil, fmt.Errorf("parse pdf failed: %w", err)
 	}
 
-	// 2. 用 LLM 提取元数据（标题、作者、摘要、分类、技术、领域）
+	// 2. 幂等性检查：已有该文件则清理旧数据，复用旧 ID
+	var docID string
+	existingDoc, _ := p.docRepo.FindByPath(ctx, filePath)
+	if existingDoc != nil {
+		docID = existingDoc.ID
+		log.Printf("[Indexer] updating existing document: %s (id=%s)", filePath, docID)
+		// 删除旧 chunks（避免重复累积）
+		if err := p.vectorStore.DeleteByDocumentID(ctx, docID); err != nil {
+			log.Printf("[Indexer] warning: failed to delete old chunks for %s: %v", filePath, err)
+		}
+		// TODO: 清理旧知识图谱数据（citations, entities）
+	} else {
+		docID = generateID()
+		log.Printf("[Indexer] new document: %s (id=%s)", filePath, docID)
+	}
+
+	// 3. 用 LLM 提取元数据（标题、作者、摘要、分类、技术、领域）
 	meta, err := p.extractMetadata(ctx, parsed)
 	if err != nil {
 		log.Printf("[Indexer] metadata extraction failed for %s: %v, using fallback", filePath, err)
@@ -57,9 +78,9 @@ func (p *IndexingPipeline) IndexFile(ctx context.Context, filePath string) (*dom
 		}
 	}
 
-	// 3. 构造 Document 实体
+	// 4. 构造 Document 实体（使用正确的 ID）
 	doc := &domain.Document{
-		ID:         generateID(),
+		ID:         docID,
 		FilePath:   filePath,
 		Title:      meta.Title,
 		Authors:    meta.Authors,
@@ -71,12 +92,12 @@ func (p *IndexingPipeline) IndexFile(ctx context.Context, filePath string) (*dom
 		CreatedAt:  time.Now(),
 	}
 
-	// 4. 保存文献元数据
+	// 5. 保存文献元数据
 	if err := p.docRepo.Save(ctx, doc); err != nil {
 		return nil, fmt.Errorf("save document failed: %w", err)
 	}
 
-	// 5. 分块嵌入
+	// 6. 分块嵌入
 	chunks := p.buildChunks(doc, meta.Chunks)
 	if len(chunks) == 0 {
 		return doc, nil
@@ -113,6 +134,15 @@ func (p *IndexingPipeline) IndexFile(ctx context.Context, filePath string) (*dom
 	}
 
 	log.Printf("[Indexer] indexed: %s (%d chunks)", doc.Title, len(chunks))
+
+	// MVP4: 构建知识图谱（引用关系 + 实体关联）
+	if p.graphService != nil {
+		if err := p.graphService.BuildGraphForDocument(ctx, doc.ID, parsed.FullText, doc); err != nil {
+			log.Printf("[Indexer] graph build failed for %s: %v", doc.Title, err)
+			// 图谱构建失败不中断索引流程
+		}
+	}
+
 	return doc, nil
 }
 
@@ -181,9 +211,8 @@ func (p *IndexingPipeline) buildChunks(doc *domain.Document, textChunks []parser
 }
 
 func fallbackTitle(filePath string) string {
-	parts := strings.Split(filePath, "/")
-	name := parts[len(parts)-1]
-	name = strings.TrimSuffix(name, ".pdf")
+	name := filepath.Base(filePath)
+	name = strings.TrimSuffix(name, filepath.Ext(name))
 	name = strings.ReplaceAll(name, "_", " ")
 	return name
 }
@@ -192,7 +221,7 @@ func generateID() string {
 	return fmt.Sprintf("doc-%d", time.Now().UnixNano())
 }
 
-// parseMetadataJSON 解析 LLM 返回的 JSON 字符串（简化版）
+// parseMetadataJSON 解析 LLM 返回的 JSON 字符串（使用 encoding/json 可靠解析）
 func parseMetadataJSON(jsonStr string, chunks []parser.TextChunk) (*MetadataResult, error) {
 	result := &MetadataResult{
 		Title:    fallbackTitle(""),
@@ -201,64 +230,44 @@ func parseMetadataJSON(jsonStr string, chunks []parser.TextChunk) (*MetadataResu
 		Keywords: []string{},
 	}
 
-	// 简单字符串提取（MVP 阶段，不引入 JSON 库依赖）
+	// 清理 Markdown 代码块标记和首尾空格
 	jsonStr = strings.TrimSpace(jsonStr)
 	jsonStr = strings.TrimPrefix(jsonStr, "```json")
 	jsonStr = strings.TrimPrefix(jsonStr, "```")
 	jsonStr = strings.TrimSuffix(jsonStr, "```")
 	jsonStr = strings.TrimSpace(jsonStr)
 
-	// 提取 title
-	if idx := strings.Index(jsonStr, `"title"`); idx != -1 {
-		start := strings.Index(jsonStr[idx:], `"`) + idx + 1
-		if start > idx {
-			sub := jsonStr[start:]
-			end := strings.Index(sub, `"`)
-			if end > 0 {
-				result.Title = strings.TrimSpace(sub[:end])
-			}
-		}
+	// 使用标准 JSON 解析
+	var data struct {
+		Title      string   `json:"title"`
+		Authors    []string `json:"authors"`
+		Abstract   string   `json:"abstract"`
+		Keywords   []string `json:"keywords"`
+		Categories []string `json:"categories"`
+		Techniques []string `json:"techniques"`
+		Domains    []string `json:"domains"`
+	}
+	if err := json.Unmarshal([]byte(jsonStr), &data); err != nil {
+		log.Printf("[Indexer] JSON parse error: %v, raw: %s", err, jsonStr[:min(200, len(jsonStr))])
+		return result, nil // 返回默认值，不中断流程
 	}
 
-	// 提取 abstract
-	if idx := strings.Index(jsonStr, `"abstract"`); idx != -1 {
-		start := strings.Index(jsonStr[idx:], `"`) + idx + 1
-		if start > idx {
-			sub := jsonStr[start:]
-			end := strings.Index(sub, `"`)
-			if end > 0 {
-				result.Abstract = strings.TrimSpace(sub[:end])
-			}
-		}
+	if data.Title != "" {
+		result.Title = data.Title
 	}
-
-	// 提取数组字段（简化：从 ["..."] 中提取引号内容）
-	extractArray := func(key string) []string {
-		var items []string
-		if idx := strings.Index(jsonStr, fmt.Sprintf(`"%s"`, key)); idx != -1 {
-			start := strings.Index(jsonStr[idx:], `[`) + idx
-			if start > idx {
-				end := strings.Index(jsonStr[start:], `]`) + start
-				if end > start {
-					arr := jsonStr[start+1 : end]
-					for _, s := range strings.Split(arr, `,`) {
-						s = strings.TrimSpace(s)
-						s = strings.Trim(s, `"`)
-						if s != "" && s != "..." {
-							items = append(items, s)
-						}
-					}
-				}
-			}
-		}
-		return items
-	}
-
-	result.Authors = extractArray("authors")
-	result.Keywords = extractArray("keywords")
-	result.Categories = extractArray("categories")
-	result.Techniques = extractArray("techniques")
-	result.Domains = extractArray("domains")
+	result.Authors = data.Authors
+	result.Abstract = data.Abstract
+	result.Keywords = data.Keywords
+	result.Categories = data.Categories
+	result.Techniques = data.Techniques
+	result.Domains = data.Domains
 
 	return result, nil
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
